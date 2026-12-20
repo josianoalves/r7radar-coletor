@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Coletor do R7 Radar (a "antena" instalada em cada provedor).
+// Coletor do Duzi Monitoramento (a "antena" instalada em cada provedor; antes R7 Radar).
 // Roda na rede do provedor (Linux, como serviço), pinga e lê SNMP dos equipamentos que o painel mandar
 // e envia os resultados para o painel por HTTPS. Só faz conexões de saída: não abre porta nenhuma.
 // Configuração: /etc/r7radar-coletor.json { "url": "https://...", "token": "..." } (criado pelo instalar.sh).
@@ -8,17 +8,36 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
 
 // atualização automática: a versão nova baixada do painel fica em <estado>/codigo (a pasta /opt é só leitura para o serviço).
-// Se existir lá uma versão válida, ela é que roda.
-const VERSAO = '1.5.0';
+// Se existir lá uma versão válida E ASSINADA (chave do Duzi Monitoramento abaixo), ela é que roda.
+const VERSAO = '1.6.0';
+// chave pública Ed25519 do Duzi Monitoramento: só código assinado com a chave privada (que fica fora do painel) é aceito
+const CHAVE_PUBLICA = 'MCowBQYDK2VwAyEAKBP62O1SaPo0446PZBUnyTRr7c72HzOaj8UcjXYPKmI=';
+function confereAssinatura(dir) {
+  const ler = (a) => fs.readFileSync(path.join(dir, a), 'utf8');
+  const sha = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+  const a = JSON.parse(ler('assinatura.json')), col = ler('coletor.js'), snm = ler('snmp.js');
+  if (sha(col) !== a.coletor || sha(snm) !== a.snmp) throw new Error('arquivo diferente do assinado');
+  if (!col.includes("const VERSAO = '" + a.versao + "'")) throw new Error('versão diferente da assinada');
+  const manifesto = 'duzi-coletor\n' + a.versao + '\n' + a.coletor + '\n' + a.snmp + '\n';
+  const chave = crypto.createPublicKey({ key: Buffer.from(CHAVE_PUBLICA, 'base64'), format: 'der', type: 'spki' });
+  if (!crypto.verify(null, Buffer.from(manifesto, 'utf8'), chave, Buffer.from(String(a.assinatura || ''), 'base64'))) throw new Error('assinatura inválida');
+  return a.versao;
+}
 const versaoMaior = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 const ESTADO_INI = process.env.STATE_DIRECTORY || path.join(__dirname, 'estado');
 const CODIGO_NOVO = path.join(ESTADO_INI, 'codigo', 'coletor.js');
 const versaoBaixada = () => { try { return (fs.readFileSync(CODIGO_NOVO, 'utf8').match(/const VERSAO = '([\d.]+)'/) || [])[1]; } catch { return null; } };
 if (!process.env.R7_CODIGO_NOVO && __filename !== CODIGO_NOVO && versaoMaior(versaoBaixada(), VERSAO)) {
-  process.env.R7_CODIGO_NOVO = '1';
-  try { require(CODIGO_NOVO); return; } catch (e) { console.log(new Date().toISOString(), 'ERRO ao carregar a versão atualizada, usando a instalada:', e.message); }
+  let ok = false;
+  try { confereAssinatura(path.dirname(CODIGO_NOVO)); ok = true; }
+  catch (e) { console.log(new Date().toISOString(), 'Versão baixada recusada (' + e.message + '); apagando e usando a instalada.'); try { fs.rmSync(path.dirname(CODIGO_NOVO), { recursive: true, force: true }); } catch {} }
+  if (ok) {
+    process.env.R7_CODIGO_NOVO = '1';
+    try { require(CODIGO_NOVO); return; } catch (e) { console.log(new Date().toISOString(), 'ERRO ao carregar a versão atualizada, usando a instalada:', e.message); }
+  }
 }
 const snmp = require('./snmp');
 
@@ -148,15 +167,15 @@ async function atualizar(versao) {
   try {
     log(`atualizando o coletor: ${VERSAO} -> ${versao}`);
     fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-    for (const arq of ['coletor.js', 'snmp.js']) {
+    for (const arq of ['coletor.js', 'snmp.js', 'assinatura.json']) {
       const r = await fetch(URL_PAINEL + '/coletor/' + arq, { signal: AbortSignal.timeout(30e3) });
       if (!r.ok) throw new Error(arq + ': painel respondeu ' + r.status);
       fs.writeFileSync(path.join(tmp, arq), await r.text());
-      // confere a sintaxe antes de trocar (não troca por um arquivo quebrado)
-      await new Promise((ok, erro) => execFile(process.execPath, ['--check', path.join(tmp, arq)], { timeout: 20e3 }, (e, so, se) => (e ? erro(new Error(arq + ' com erro: ' + String(se).slice(0, 200))) : ok())));
     }
-    const txt = fs.readFileSync(path.join(tmp, 'coletor.js'), 'utf8');
-    if (!txt.includes(`VERSAO = '${versao}'`)) throw new Error('versão baixada não confere');
+    // só troca por código assinado pelo Duzi Monitoramento e da versão esperada
+    if (confereAssinatura(tmp) !== versao) throw new Error('versão assinada não confere');
+    // confere a sintaxe antes de trocar (não troca por um arquivo quebrado)
+    for (const arq of ['coletor.js', 'snmp.js']) await new Promise((ok, erro) => execFile(process.execPath, ['--check', path.join(tmp, arq)], { timeout: 20e3 }, (e, so, se) => (e ? erro(new Error(arq + ' com erro: ' + String(se).slice(0, 200))) : ok())));
     fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
     log('atualizado; reiniciando para usar a versão ' + versao);
     setTimeout(() => process.exit(0), 1000); // o systemd sobe de novo (Restart=always)
@@ -262,5 +281,5 @@ async function cicloComandos() {
 }
 
 log(`guardando leituras em ${PASTA_FILA} quando o painel estiver fora (até ${DIAS_GUARDAR} dias)`);
-log(`R7 Radar coletor ${VERSAO} iniciado (${os.hostname()}), painel ${URL_PAINEL}`);
+log(`Duzi Monitoramento coletor ${VERSAO} iniciado (${os.hostname()}), painel ${URL_PAINEL}`);
 cicloPing(); cicloSnmp(); cicloComandos();

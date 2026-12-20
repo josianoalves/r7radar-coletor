@@ -68,6 +68,7 @@ echo "==> Coletor"
 curl -fsSL "$FONTE/coletor.js" -o "$DIR/coletor.js.novo"
 curl -fsSL "$FONTE/snmp.js" -o "$DIR/snmp.js.novo"
 mv "$DIR/coletor.js.novo" "$DIR/coletor.js"; mv "$DIR/snmp.js.novo" "$DIR/snmp.js"
+rm -rf "/var/lib/$NOME/codigo" "/var/lib/$NOME/codigo-novo"   # atualização automática antiga: a versão instalada agora é a de $DIR
 
 id "$USUARIO" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$USUARIO"
 if [ -n "$TOKEN" ]; then
