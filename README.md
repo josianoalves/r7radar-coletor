@@ -1,13 +1,13 @@
-# R7 Radar · coletor (r7radar-proxy)
+# Duzi Monitoramento · coletor (r7radar-proxy)
 
 Programa que fica na rede do provedor: pinga e lê o SNMP dos equipamentos e manda os dados
-por HTTPS para o painel do R7 Radar. Só usa conexão de saída (não precisa de VPN nem de porta aberta).
+por HTTPS para o painel do Duzi Monitoramento. Só usa conexão de saída (não precisa de VPN nem de porta aberta).
 
 Versão: **1.5.0**
 
 ## Instalar (Ubuntu / Debian)
 
-O comando completo, com o token do provedor, é gerado no R7 Radar (provedor → **Coletor**):
+O comando completo, com o token do provedor, é gerado no Duzi Monitoramento (provedor → **Coletor**):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/josianoalves/r7radar-coletor/main/instalar.sh | sudo bash -s -- <TOKEN>

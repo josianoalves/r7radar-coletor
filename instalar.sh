@@ -1,6 +1,6 @@
 #!/bin/bash
-# Instala (ou atualiza) o coletor do R7 Radar num Debian/Ubuntu.
-# Uso (o comando completo, com o token, é gerado no R7 Radar: provedor → Coletor):
+# Instala (ou atualiza) o coletor do Duzi Monitoramento num Debian/Ubuntu.
+# Uso (o comando completo, com o token, é gerado no Duzi Monitoramento: provedor → Coletor):
 #   curl -fsSL https://raw.githubusercontent.com/josianoalves/r7radar-coletor/main/instalar.sh | sudo bash -s -- <TOKEN>
 # Para atualizar sem trocar o token:  curl -fsSL https://raw.githubusercontent.com/josianoalves/r7radar-coletor/main/instalar.sh | sudo bash
 # Outro endereço de painel: R7RADAR_URL=https://... antes do bash (sudo R7RADAR_URL=... bash -s -- <TOKEN>).
@@ -30,7 +30,7 @@ if [ -f /etc/systemd/system/painel-coletor.service ] || [ -f /etc/painel-coletor
   systemctl daemon-reload
 fi
 
-if [ -z "$TOKEN" ] && [ ! -f "$CONF" ]; then echo "Falta o token. Gere o comando no R7 Radar (provedor → 📡 Coletor)."; exit 1; fi
+if [ -z "$TOKEN" ] && [ ! -f "$CONF" ]; then echo "Falta o token. Gere o comando no Duzi Monitoramento (provedor → 📡 Coletor)."; exit 1; fi
 if [ -n "$TOKEN" ] && ! [[ "$TOKEN" =~ ^[a-z0-9-]+\.[A-Za-z0-9_-]{20,}$ ]]; then echo "Token em formato inválido."; exit 1; fi
 
 echo "==> Pacotes (curl, ping, certificados)"
@@ -77,7 +77,7 @@ chown "$USUARIO" "$CONF"; chmod 600 "$CONF"
 
 cat > /etc/systemd/system/$NOME.service <<EOF
 [Unit]
-Description=R7 Radar - coletor (ping e SNMP)
+Description=Duzi Monitoramento - coletor (ping e SNMP)
 After=network-online.target
 Wants=network-online.target
 
@@ -105,7 +105,7 @@ echo
 journalctl -u $NOME -n 8 --no-pager || true
 echo
 if systemctl is-active --quiet $NOME; then
-  echo "R7 Radar: coletor instalado e rodando. Ele sobe sozinho com a máquina."
+  echo "Duzi Monitoramento: coletor instalado e rodando. Ele sobe sozinho com a máquina."
   echo "Ver o log: journalctl -u $NOME -f"
 else
   echo "O serviço não ficou ativo. Veja: journalctl -u $NOME -n 50"; exit 1
