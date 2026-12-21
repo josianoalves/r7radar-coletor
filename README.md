@@ -3,7 +3,7 @@
 Programa que fica na rede do provedor: pinga e lê o SNMP dos equipamentos e manda os dados
 por HTTPS para o painel do Duzi Monitoramento. Só usa conexão de saída (não precisa de VPN nem de porta aberta).
 
-Versão: **1.6.0**
+Versão: **1.6.1**
 
 ## Instalar (Ubuntu / Debian)
 

@@ -9,10 +9,14 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
+// O Node 22 (OpenSSL 3.5) abre o HTTPS com uma chave pós-quântica (X25519MLKEM768): o primeiro pacote do TLS passa de
+// 1.500 bytes e se perde em redes com MTU menor ou sem ajuste de MSS (PPPoE, túneis), e a conexão trava (PlayNet, 2026-12-20).
+// Com as curvas clássicas o pacote fica pequeno, como o do curl, e passa em qualquer rede.
+require('tls').DEFAULT_ECDH_CURVE = 'X25519:prime256v1:secp384r1';
 
 // atualização automática: a versão nova baixada do painel fica em <estado>/codigo (a pasta /opt é só leitura para o serviço).
 // Se existir lá uma versão válida E ASSINADA (chave do Duzi Monitoramento abaixo), ela é que roda.
-const VERSAO = '1.6.0';
+const VERSAO = '1.6.1';
 // chave pública Ed25519 do Duzi Monitoramento: só código assinado com a chave privada (que fica fora do painel) é aceito
 const CHAVE_PUBLICA = 'MCowBQYDK2VwAyEAKBP62O1SaPo0446PZBUnyTRr7c72HzOaj8UcjXYPKmI=';
 function confereAssinatura(dir) {
